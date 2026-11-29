@@ -1,0 +1,162 @@
+name: CI/CD
+
+# PR  -> lint + security scan + data validation + training + quality gates + tests + image build/scan
+# main push -> all of the above, then push image to ECR and deploy to ECS (manual approval gate)
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write        # GitHub OIDC -> AWS IAM role (no long-lived AWS keys)
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  IMAGE_NAME: diabetes-recommendation-api
+
+jobs:
+  lint-and-scan:
+    name: Lint & security scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip}
+      - run: pip install ruff==0.8.4 bandit==1.8.0 pip-audit==2.7.3
+      - name: Ruff (code quality)
+        run: ruff check src tests
+      - name: Bandit (static security analysis, medium+ severity fails)
+        run: bandit -c pyproject.toml -r src -ll
+      - name: pip-audit (dependency vulnerabilities, serving deps)
+        run: pip-audit -r requirements.txt --progress-spinner off
+
+  pipeline-and-tests:
+    name: Validate data, train, quality gates, tests
+    needs: lint-and-scan
+    runs-on: ubuntu-latest
+    env:
+      MLFLOW_TRACKING_URI: ${{ vars.MLFLOW_TRACKING_URI }}
+      MLFLOW_TRACKING_USERNAME: ${{ secrets.DAGSHUB_USER }}
+      MLFLOW_TRACKING_PASSWORD: ${{ secrets.DAGSHUB_TOKEN }}
+      MODEL_VERSION: ci-${{ github.run_number }}-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip}
+      - run: pip install -r requirements-dev.txt
+
+      - name: Pull versioned data from DVC remote (DagsHub)
+        run: |
+          dvc remote modify origin --local auth basic
+          dvc remote modify origin --local user "${{ secrets.DAGSHUB_USER }}"
+          dvc remote modify origin --local password "${{ secrets.DAGSHUB_TOKEN }}"
+          dvc pull data/raw/diabetic_data.csv.dvc models/spark_clusters.npz.dvc models/spark_clustering.json.dvc
+
+      - name: Run pipeline (validate -> preprocess -> train -> evaluate gates)
+        # src.models.evaluate exits 1 when a blocking quality gate fails -> job fails -> no deploy
+        run: dvc repro --force
+
+      - name: Tests (unit, data, model, API, integration, regression)
+        run: pytest --cov=src --cov-report=term --cov-report=xml --junitxml=reports/junit.xml
+
+      - name: Upload model bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-bundle
+          path: |
+            models/cluster_model.joblib
+            models/ann_model.joblib
+            models/artifacts.json
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            reports/
+            coverage.xml
+
+  build-and-publish:
+    name: Build, smoke-test, scan & publish image
+    needs: pipeline-and-tests
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: model-bundle, path: models}
+
+      - name: Build image
+        run: docker build -f docker/Dockerfile.api -t $IMAGE_NAME:${{ github.sha }} .
+
+      - name: Container smoke test
+        run: |
+          docker run -d --name api -p 8080:8080 $IMAGE_NAME:${{ github.sha }}
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          curl -sf "localhost:8080/api/v1/analyze?cluster_id=0" > /dev/null
+          curl -sf -X POST localhost:8080/api/v1/predict -H 'Content-Type: application/json' -d @sample_request.json
+          docker rm -f api
+
+      - name: Trivy image scan (fail on fixable CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Configure AWS credentials (OIDC)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_REGION != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Push to Amazon ECR
+        id: push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_REGION != ''
+        run: |
+          REGISTRY=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com
+          aws ecr get-login-password | docker login --username AWS --password-stdin $REGISTRY
+          IMAGE=$REGISTRY/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+          docker tag $IMAGE_NAME:${{ github.sha }} $IMAGE
+          docker push $IMAGE
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Deploy to AWS ECS (approval required)
+    needs: build-and-publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_REGION != ''
+    runs-on: ubuntu-latest
+    environment: production          # configure "Required reviewers" on this environment = manual approval gate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Render task definition with new image
+        id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: aws/ecs-task-definition.json
+          container-name: api
+          image: ${{ needs.build-and-publish.outputs.image }}
+      - name: Deploy to ECS service
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          service: ${{ vars.ECS_SERVICE }}
+          cluster: ${{ vars.ECS_CLUSTER }}
+          wait-for-service-stability: true
+      - name: Smoke test deployed endpoint
+        run: bash aws/smoke_test.sh "${{ vars.ECS_CLUSTER }}" "${{ vars.ECS_SERVICE }}"

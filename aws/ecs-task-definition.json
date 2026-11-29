@@ -1,0 +1,35 @@
+{
+  "family": "diabetes-recommendation-api",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "runtimePlatform": {"cpuArchitecture": "X86_64", "operatingSystemFamily": "LINUX"},
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/diabetes-ecs-execution-role",
+  "containerDefinitions": [
+    {
+      "name": "api",
+      "image": "PLACEHOLDER_REPLACED_BY_CI",
+      "essential": true,
+      "portMappings": [{"containerPort": 8080, "protocol": "tcp"}],
+      "environment": [
+        {"name": "LOG_LEVEL", "value": "INFO"},
+        {"name": "TOP_N_RECOMMENDATIONS", "value": "5"},
+        {"name": "MAX_BATCH_SIZE", "value": "100"},
+        {"name": "GUNICORN_THREADS", "value": "4"}
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8080/health')\""],
+        "interval": 30, "timeout": 5, "retries": 3, "startPeriod": 15
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/diabetes-recommendation-api",
+          "awslogs-region": "AWS_REGION",
+          "awslogs-stream-prefix": "api"
+        }
+      }
+    }
+  ]
+}
