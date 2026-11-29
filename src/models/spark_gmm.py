@@ -8,17 +8,23 @@ clustering without a JVM.
 import numpy as np
 
 EPS = np.finfo(float).eps
+# Spark keeps eigenvalues > tol. One component of our exported GMM has an eigenvalue at
+# 0.999 * tol, so different LAPACK/CPU builds put it on either side of the cut and ~1% of
+# patients flip cluster (seen on GitHub runners). Eigenvalues within [tol, MARGIN * tol]
+# are treated as zero, which matches Spark's own decision while being immune to
+# last-digit numerical noise. No other eigenvalue lies in this band (nearest is 4.8 * tol).
+RANK_TOL_MARGIN = 2.0
 
 
 class SparkGaussianMixture:
-    def __init__(self, weights, means, covariances):
+    def __init__(self, weights, means, covariances, rank_tol_margin: float = RANK_TOL_MARGIN):
         self.weights = np.asarray(weights, dtype=float)
         self.means = np.asarray(means, dtype=float)
         self.n_components, self.n_features_in_ = self.means.shape
         self._root_inv, self._log_const = [], []
         for cov in np.asarray(covariances, dtype=float):
             d, u = np.linalg.eigh(cov)
-            tol = EPS * d.max() * len(d)
+            tol = EPS * d.max() * len(d) * rank_tol_margin
             keep = d > tol
             log_pdet = np.log(d[keep]).sum()
             root = np.where(keep, np.sqrt(1.0 / np.where(keep, d, 1.0)), 0.0)
