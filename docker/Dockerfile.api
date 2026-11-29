@@ -1,0 +1,25 @@
+# Flask inference API (production image). Build from repo root:
+#   docker build -f docker/Dockerfile.api -t diabetes-recommendation-api .
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    PORT=8080 MODEL_DIR=/app/models GUNICORN_THREADS=4
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
+
+# Code + approved model bundle only. No datasets, no secrets, no Spark.
+COPY configs/params.yaml configs/params.yaml
+COPY src/ src/
+COPY models/cluster_model.joblib models/ann_model.joblib models/artifacts.json models/
+
+RUN useradd --create-home --uid 10001 appuser && chown -R appuser /app
+USER appuser
+
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+  CMD python -c "import urllib.request,os;urllib.request.urlopen(f'http://localhost:{os.environ[\"PORT\"]}/health')"
+
+# 1 worker + threads so the in-process Prometheus registry sees every request
+CMD ["sh", "-c", "exec gunicorn --workers 1 --threads ${GUNICORN_THREADS} --timeout 30 --bind 0.0.0.0:${PORT} --access-logfile - src.serving.app:app"]

@@ -1,0 +1,43 @@
+groups:
+  - name: diabetes-api
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(api_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(api_requests_total[5m])), 1e-9) > 0.05
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "API 5xx error rate above 5%"
+          runbook: "Check container logs (CloudWatch / docker logs); roll back via deploy.yml if a new version caused it."
+
+      - alert: HighLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(api_request_latency_seconds_bucket[5m])) by (le)) > 0.5
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 latency above 500 ms"
+
+      - alert: DataQualityFailures
+        expr: sum(rate(data_quality_failures_total[5m])) > 0.2
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Many rejected prediction inputs - upstream schema change?"
+
+      - alert: HighRiskShareDrift
+        # Training baseline: ~0.3% of patients predicted High Risk. Sustained >5% signals input drift.
+        expr: |
+          sum(rate(model_predictions_total{risk="High Risk"}[30m]))
+            / clamp_min(sum(rate(model_predictions_total[30m])), 1e-9) > 0.05
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "High-risk prediction share far above training baseline - possible drift, consider retraining"
+
+      - alert: ApiDown
+        expr: up{job="diabetes-api"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Prometheus cannot scrape the API"
