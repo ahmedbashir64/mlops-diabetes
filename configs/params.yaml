@@ -1,0 +1,34 @@
+# Single source of truth for pipeline parameters (read by DVC, training, evaluation, CI).
+data:
+  raw_path: data/raw/diabetic_data.csv
+  processed_path: data/processed/features.parquet
+
+clustering:
+  # true  -> reuse the Spark-trained GMM exported by src/models/spark_clustering.py (matches report)
+  # false -> scikit-learn search over algorithms x k (no Java needed, results differ from report)
+  use_spark_export: true
+  algorithms: [KMeans, BisectingKMeans, GaussianMixture]
+  k_values: [3, 4, 5]
+  silhouette_sample: 20000
+
+ann:
+  hidden_layers: [20, 16, 12]   # full architecture [9, 20, 16, 12, 3]
+  activation: logistic          # Spark MLP uses sigmoid hidden layers
+  solver: lbfgs
+  max_iter: 400
+  test_size: 0.2
+  seed: 42
+
+recommendations:
+  min_users: 10
+  top_n: 5
+
+# Quality gates: a model failing any "blocking" gate must not be deployed.
+gates:
+  blocking:
+    min_ann_accuracy: 0.53
+    min_ann_weighted_f1: 0.48
+    min_silhouette: 0.50
+    min_spark_agreement: 0.999
+  warning:
+    min_cluster_share_pct: 1.0   # flags degenerate tiny clusters; reported, not blocking
