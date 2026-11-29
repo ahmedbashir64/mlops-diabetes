@@ -1,0 +1,12 @@
+# Training, pipeline, testing, CI
+-r requirements.txt
+mlflow==2.19.0
+dvc==3.58.0
+pathspec==0.12.1  # dvc 3.58 breaks with pathspec 1.x
+pandera==0.21.1
+multimethod==1.12  # pandera 0.21 breaks with multimethod 2.x
+pytest==8.3.4
+pytest-cov==6.0.0
+ruff==0.8.4
+bandit==1.8.0
+pip-audit==2.7.3

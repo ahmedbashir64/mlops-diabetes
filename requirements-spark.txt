@@ -1,0 +1,4 @@
+# Optional: re-run the original Spark clustering (needs Java 11/17/21)
+-r requirements.txt
+pyspark==3.5.3
+setuptools>=70

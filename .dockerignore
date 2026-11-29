@@ -1,0 +1,12 @@
+.venv/
+.git/
+.dvc/
+data/
+reference/
+tests/
+mlruns/
+reports/
+models/spark_clusters.npz
+models/classification_report.txt
+**/__pycache__
+*.pyc

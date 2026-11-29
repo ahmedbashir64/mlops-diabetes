@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+mlruns/
+mlartifacts/
+.env
+*.local
+.dvc/config.local
+.DS_Store
+# DVC-managed (pulled with `dvc pull`, regenerated with `dvc repro`)
+/data/processed
