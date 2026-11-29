@@ -4,6 +4,6 @@
   "silhouette": 0.7844,
   "n_clusters": 3,
   "min_cluster_share_pct": 0.72,
-  "train_seconds": 9.5,
+  "train_seconds": 9.8,
   "spark_agreement": 1.0
 }

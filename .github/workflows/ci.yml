@@ -107,12 +107,18 @@ jobs:
           docker rm -f api
 
       - name: Trivy image scan (fail on fixable CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          severity: CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
+        # official Trivy container (pinned) instead of trivy-action, whose old tags were removed
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
+            aquasec/trivy:0.58.1 image --severity CRITICAL --ignore-unfixed --exit-code 1 \
+            --no-progress $IMAGE_NAME:${{ github.sha }}
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
+            aquasec/trivy:0.58.1 image --severity HIGH,CRITICAL --format table --no-progress \
+            $IMAGE_NAME:${{ github.sha }} > trivy-report.txt || true
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: trivy-report, path: trivy-report.txt}
 
       - name: Configure AWS credentials (OIDC)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_REGION != ''

@@ -74,3 +74,20 @@ def test_recommendations_ranked_and_supported():
         assert all(r["users"] >= 10 for r in recs)
         assert all(r["risk_adjusted_score"] == pytest.approx(
             r["base_success_rate"] * (1 - (r["avg_ann_risk"] / 2) * 0.3), abs=0.02) for r in recs)
+
+
+
+@pytest.mark.parametrize("margin,expect_stable", [(2.0, True), (1.0, False)])
+def test_spark_gmm_stable_when_eigenvalue_sits_on_rank_threshold(margin, expect_stable):
+    """Regression: an eigenvalue at ~tol flipped keep/drop between CPUs (99.05% vs 100% agreement
+    with Spark on GitHub runners). With the margin, predictions must not depend on which side of
+    tol the eigenvalue lands; the strict Spark rule (margin=1.0) is shown to be unstable."""
+    tol = np.finfo(float).eps * 1.0 * 3
+    X = np.array([[1.2, 0, 0], [1.5, 0.3, 0], [0.2, 0, 0], [2.0, 0, 0]])
+    preds = []
+    for factor in (0.98, 1.02, 1.5):                 # same covariance up to LAPACK-level noise
+        cov0 = np.diag([1.0, 1.0, tol * factor])
+        gmm = SparkGaussianMixture([0.5, 0.5], [[0, 0, 0], [2, 0, 0]], [cov0, np.eye(3)],
+                                   rank_tol_margin=margin)
+        preds.append(gmm.predict(X).tolist())
+    assert (preds[0] == preds[1] == preds[2]) is expect_stable
