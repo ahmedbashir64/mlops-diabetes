@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diabetes-api
+  labels: {app: diabetes-api}
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5          # enables `kubectl rollout undo` rollback
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {app: diabetes-api}
+  template:
+    metadata:
+      labels: {app: diabetes-api}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: api
+          image: diabetes-recommendation-api:local   # kind: `kind load docker-image diabetes-recommendation-api:local`
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8080, name: http}]
+          envFrom: [{configMapRef: {name: diabetes-api-config}}]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: diabetes-api-config
+data:
+  LOG_LEVEL: INFO
+  TOP_N_RECOMMENDATIONS: "5"
+  MAX_BATCH_SIZE: "100"
+  GUNICORN_THREADS: "4"
