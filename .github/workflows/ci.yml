@@ -163,6 +163,7 @@ jobs:
           task-definition: ${{ steps.render.outputs.task-definition }}
           service: ${{ vars.ECS_SERVICE }}
           cluster: ${{ vars.ECS_CLUSTER }}
+          desired-count: 1
           wait-for-service-stability: true
       - name: Smoke test deployed endpoint
         run: bash aws/smoke_test.sh "${{ vars.ECS_CLUSTER }}" "${{ vars.ECS_SERVICE }}"
