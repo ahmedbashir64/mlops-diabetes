@@ -82,7 +82,13 @@ OIDC_ARN="arn:aws:iam::${ACCOUNT}:oidc-provider/token.actions.githubusercontent.
 aws iam get-open-id-connect-provider --open-id-connect-provider-arn "$OIDC_ARN" >/dev/null 2>&1 || \
   aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com \
     --client-id-list sts.amazonaws.com --thumbprint-list 6938fd4d98bab03faadb97b34396831e3780aea1 >/dev/null
-TRUST=$(sed -e "s#ACCOUNT_ID#$ACCOUNT#g" -e "s#GITHUB_REPO#$GITHUB_REPO#g" "$HERE/iam/github-oidc-trust.json")
+# GitHub may issue "repo:OWNER@OWNER_ID/REPO@REPO_ID:..." (immutable IDs); accept both formats
+OWNER="${GITHUB_REPO%%/*}"; NAME="${GITHUB_REPO##*/}"
+REPO_JSON=$(curl -fsSL "https://api.github.com/repos/$GITHUB_REPO" || echo '{}')
+OWNER_ID=$(printf '%s' "$REPO_JSON" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("owner",{}).get("id",""))')
+REPO_ID=$(printf '%s' "$REPO_JSON" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))')
+SUB_IDS="${OWNER}@${OWNER_ID}/${NAME}@${REPO_ID}"
+TRUST=$(sed -e "s#ACCOUNT_ID#$ACCOUNT#g" -e "s#GITHUB_SUB_WITH_IDS#$SUB_IDS#g" -e "s#GITHUB_REPO#$GITHUB_REPO#g" "$HERE/iam/github-oidc-trust.json")
 if aws iam get-role --role-name "$DEPLOY_ROLE" >/dev/null 2>&1; then
   aws iam update-assume-role-policy --role-name "$DEPLOY_ROLE" --policy-document "$TRUST"
 else
@@ -91,8 +97,12 @@ fi
 POLICY=$(sed -e "s#ACCOUNT_ID#$ACCOUNT#g" -e "s#AWS_REGION#$REGION#g" "$HERE/iam/github-deploy-policy.json")
 aws iam put-role-policy --role-name "$DEPLOY_ROLE" --policy-name deploy-least-privilege --policy-document "$POLICY"
 
-# 7. ECS cluster
+# 7. ECS cluster (brand-new accounts must create the ECS service-linked role first)
 say "ECS Fargate cluster $CLUSTER"
+if ! aws iam get-role --role-name AWSServiceRoleForECS >/dev/null 2>&1; then
+  aws iam create-service-linked-role --aws-service-name ecs.amazonaws.com >/dev/null
+  echo "   created ECS service-linked role, waiting for IAM propagation..."; sleep 15
+fi
 STATUS=$(aws ecs describe-clusters --clusters "$CLUSTER" --query 'clusters[0].status' --output text 2>/dev/null || echo NONE)
 [ "$STATUS" = "ACTIVE" ] || aws ecs create-cluster --cluster-name "$CLUSTER" \
   --capacity-providers FARGATE --settings name=containerInsights,value=disabled >/dev/null
