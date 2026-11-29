@@ -1,6 +1,6 @@
 # Training, pipeline, testing, CI
 -r requirements.txt
-mlflow==2.19.0
+mlflow-skinny==2.19.0   # tracking client only (full mlflow pins pyarrow<19, which has a CVE)
 dvc==3.58.0
 pathspec==0.12.1  # dvc 3.58 breaks with pathspec 1.x
 pandera==0.21.1
