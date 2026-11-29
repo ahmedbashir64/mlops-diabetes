@@ -1,0 +1,5 @@
+outs:
+- md5: c7200cc7285d61fbd053db282e06baec
+  size: 1039
+  hash: md5
+  path: spark_clustering.json

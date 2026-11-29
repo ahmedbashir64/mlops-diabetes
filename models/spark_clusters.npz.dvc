@@ -1,0 +1,5 @@
+outs:
+- md5: 4e2fe8d5a22f156ded743c88b7edea18
+  size: 403106
+  hash: md5
+  path: spark_clusters.npz
