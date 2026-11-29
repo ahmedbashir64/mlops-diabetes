@@ -1,0 +1,9 @@
+{
+  "ann_accuracy": 0.5657,
+  "ann_weighted_f1": 0.5072,
+  "silhouette": 0.7844,
+  "n_clusters": 3,
+  "min_cluster_share_pct": 0.72,
+  "train_seconds": 41.1,
+  "spark_agreement": 1.0
+}

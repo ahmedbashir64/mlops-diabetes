@@ -1,0 +1,12 @@
+{
+  "rows": 101766,
+  "columns": 50,
+  "errors": [],
+  "missing_race_pct": 2.23,
+  "class_balance": {
+    "NO": 0.5391,
+    ">30": 0.3493,
+    "<30": 0.1116
+  },
+  "passed": true
+}

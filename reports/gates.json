@@ -1,0 +1,42 @@
+{
+  "blocking": [
+    {
+      "gate": "min_ann_accuracy",
+      "metric": "ann_accuracy",
+      "value": 0.5657,
+      "threshold": 0.53,
+      "status": "pass"
+    },
+    {
+      "gate": "min_ann_weighted_f1",
+      "metric": "ann_weighted_f1",
+      "value": 0.5072,
+      "threshold": 0.48,
+      "status": "pass"
+    },
+    {
+      "gate": "min_silhouette",
+      "metric": "silhouette",
+      "value": 0.7844,
+      "threshold": 0.5,
+      "status": "pass"
+    },
+    {
+      "gate": "min_spark_agreement",
+      "metric": "spark_agreement",
+      "value": 1.0,
+      "threshold": 0.999,
+      "status": "pass"
+    }
+  ],
+  "warning": [
+    {
+      "gate": "min_cluster_share_pct",
+      "metric": "min_cluster_share_pct",
+      "value": 0.72,
+      "threshold": 1.0,
+      "status": "fail"
+    }
+  ],
+  "passed": true
+}
