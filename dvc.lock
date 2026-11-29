@@ -1,0 +1,151 @@
+schema: '2.0'
+stages:
+  validate:
+    cmd: python -m src.data.validation
+    deps:
+    - path: data/raw/diabetic_data.csv
+      hash: md5
+      md5: 502f0cc004e4cf71536ec2e61596e42f
+      size: 19159383
+    - path: src/data/ingestion.py
+      hash: md5
+      md5: 52c964fc52c8ff5a8eaf32f99ca2e698
+      size: 514
+    - path: src/data/validation.py
+      hash: md5
+      md5: 8da492a5b0300f77c7697bf82d528581
+      size: 2850
+    outs:
+    - path: reports/data_validation.json
+      hash: md5
+      md5: e01c3da4bfc9ad022d0ae734458565e5
+      size: 180
+  preprocess:
+    cmd: python -m src.features.preprocessing
+    deps:
+    - path: data/raw/diabetic_data.csv
+      hash: md5
+      md5: 502f0cc004e4cf71536ec2e61596e42f
+      size: 19159383
+    - path: reports/data_validation.json
+      hash: md5
+      md5: e01c3da4bfc9ad022d0ae734458565e5
+      size: 180
+    - path: src/data/ingestion.py
+      hash: md5
+      md5: 52c964fc52c8ff5a8eaf32f99ca2e698
+      size: 514
+    - path: src/features/preprocessing.py
+      hash: md5
+      md5: 82c7ee91b6baea7735c65e40c4b4ef72
+      size: 4764
+    params:
+      configs/params.yaml:
+        data:
+          raw_path: data/raw/diabetic_data.csv
+          processed_path: data/processed/features.parquet
+    outs:
+    - path: data/processed/features.parquet
+      hash: md5
+      md5: fac733e5fd8cb17fe97d8f7e5c44ef37
+      size: 3274482
+  train:
+    cmd: python -m src.models.train
+    deps:
+    - path: data/processed/features.parquet
+      hash: md5
+      md5: fac733e5fd8cb17fe97d8f7e5c44ef37
+      size: 3274482
+    - path: models/spark_clustering.json
+      hash: md5
+      md5: c7200cc7285d61fbd053db282e06baec
+      size: 1039
+    - path: models/spark_clusters.npz
+      hash: md5
+      md5: 4e2fe8d5a22f156ded743c88b7edea18
+      size: 403106
+    - path: src/models/clustering.py
+      hash: md5
+      md5: f34e3153d74c4e6d170007fa97a37e45
+      size: 2879
+    - path: src/models/spark_gmm.py
+      hash: md5
+      md5: d1051dbea8df9777fcc711519d27fd99
+      size: 1873
+    - path: src/models/train.py
+      hash: md5
+      md5: 37b09b220b4f81056fd34fc7882e3e92
+      size: 8232
+    params:
+      configs/params.yaml:
+        ann:
+          hidden_layers:
+          - 20
+          - 16
+          - 12
+          activation: logistic
+          solver: lbfgs
+          max_iter: 400
+          test_size: 0.2
+          seed: 42
+        clustering:
+          use_spark_export: true
+          algorithms:
+          - KMeans
+          - BisectingKMeans
+          - GaussianMixture
+          k_values:
+          - 3
+          - 4
+          - 5
+          silhouette_sample: 20000
+        recommendations:
+          min_users: 10
+          top_n: 5
+    outs:
+    - path: models/ann_model.joblib
+      hash: md5
+      md5: 13ccf60ba52a77027b2cae7bbe6f1871
+      size: 14618
+    - path: models/artifacts.json
+      hash: md5
+      md5: 602aaa899839591a511eda0c3b492708
+      size: 8247
+    - path: models/classification_report.txt
+      hash: md5
+      md5: 654ccd7508dd42b5e608489a3e07b9ed
+      size: 380
+    - path: models/cluster_model.joblib
+      hash: md5
+      md5: 531414088723933c9163b0587de9d46f
+      size: 5781
+  evaluate:
+    cmd: python -m src.models.evaluate
+    deps:
+    - path: models/artifacts.json
+      hash: md5
+      md5: 602aaa899839591a511eda0c3b492708
+      size: 8247
+    - path: src/models/evaluate.py
+      hash: md5
+      md5: 88e7abdf52cf65a7a0d95faf75742680
+      size: 2073
+    params:
+      configs/params.yaml:
+        gates:
+          blocking:
+            min_ann_accuracy: 0.53
+            min_ann_weighted_f1: 0.48
+            min_silhouette: 0.5
+            min_spark_agreement: 0.999
+          warning:
+            min_cluster_share_pct: 1.0
+    outs:
+    - path: reports/gates.json
+      hash: md5
+      md5: 391771bda7d33c757bb62e95e659942f
+      size: 825
+    - path: reports/metrics.json
+      hash: md5
+      md5: dc98a75ab141775074d278f74c9235e6
+      size: 184

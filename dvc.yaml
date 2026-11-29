@@ -1,0 +1,58 @@
+stages:
+  validate:
+    cmd: python -m src.data.validation
+    deps:
+      - data/raw/diabetic_data.csv
+      - src/data/validation.py
+      - src/data/ingestion.py
+    outs:
+      - reports/data_validation.json:
+          cache: false
+
+  preprocess:
+    cmd: python -m src.features.preprocessing
+    deps:
+      - data/raw/diabetic_data.csv
+      - reports/data_validation.json
+      - src/features/preprocessing.py
+      - src/data/ingestion.py
+    params:
+      - configs/params.yaml:
+          - data
+    outs:
+      - data/processed/features.parquet
+
+  train:
+    cmd: python -m src.models.train
+    deps:
+      - data/processed/features.parquet
+      - models/spark_clusters.npz
+      - models/spark_clustering.json
+      - src/models/train.py
+      - src/models/clustering.py
+      - src/models/spark_gmm.py
+    params:
+      - configs/params.yaml:
+          - clustering
+          - ann
+          - recommendations
+    outs:
+      - models/cluster_model.joblib
+      - models/ann_model.joblib
+      - models/artifacts.json
+      - models/classification_report.txt
+
+  evaluate:
+    cmd: python -m src.models.evaluate
+    deps:
+      - models/artifacts.json
+      - src/models/evaluate.py
+    params:
+      - configs/params.yaml:
+          - gates
+    metrics:
+      - reports/metrics.json:
+          cache: false
+    outs:
+      - reports/gates.json:
+          cache: false
