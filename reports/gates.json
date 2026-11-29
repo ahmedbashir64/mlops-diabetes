@@ -10,7 +10,7 @@
     {
       "gate": "min_ann_weighted_f1",
       "metric": "ann_weighted_f1",
-      "value": 0.5072,
+      "value": 0.5074,
       "threshold": 0.48,
       "status": "pass"
     },
