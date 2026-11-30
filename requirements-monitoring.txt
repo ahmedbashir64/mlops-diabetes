@@ -1,0 +1,3 @@
+# Optional: Evidently HTML drift reports (src/monitoring/drift.py falls back to KS+PSI without it).
+# Install separately - evidently 0.4.x pins numpy<2.1:  pip install -r requirements-monitoring.txt
+evidently==0.4.40

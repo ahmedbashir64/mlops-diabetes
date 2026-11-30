@@ -1,0 +1,90 @@
+{
+  "method": "ks+psi",
+  "drift_share": 0.0,
+  "features": {
+    "age_medication_interaction": {
+      "ks_p_value": 0.99777,
+      "psi": 0.0001,
+      "drifted": false
+    },
+    "age_numeric": {
+      "ks_p_value": 1.0,
+      "psi": 0.0001,
+      "drifted": false
+    },
+    "age_severity_interaction": {
+      "ks_p_value": 0.68177,
+      "psi": 0.0004,
+      "drifted": false
+    },
+    "gender_numeric": {
+      "ks_p_value": 1.0,
+      "psi": 0.0,
+      "drifted": false
+    },
+    "medication_complexity": {
+      "ks_p_value": 0.99998,
+      "psi": 0.0,
+      "drifted": false
+    },
+    "medication_utilization_interaction": {
+      "ks_p_value": 0.80811,
+      "psi": 0.0001,
+      "drifted": false
+    },
+    "num_medications": {
+      "ks_p_value": 0.99972,
+      "psi": 0.0002,
+      "drifted": false
+    },
+    "num_procedures": {
+      "ks_p_value": 1.0,
+      "psi": 0.0001,
+      "drifted": false
+    },
+    "number_diagnoses": {
+      "ks_p_value": 0.54635,
+      "psi": 0.0002,
+      "drifted": false
+    },
+    "number_emergency": {
+      "ks_p_value": 1.0,
+      "psi": 0.0,
+      "drifted": false
+    },
+    "number_inpatient": {
+      "ks_p_value": 1.0,
+      "psi": 0.0,
+      "drifted": false
+    },
+    "number_outpatient": {
+      "ks_p_value": 0.99993,
+      "psi": 0.0,
+      "drifted": false
+    },
+    "severity_score": {
+      "ks_p_value": 0.80484,
+      "psi": 0.0003,
+      "drifted": false
+    },
+    "severity_utilization_interaction": {
+      "ks_p_value": 0.87912,
+      "psi": 0.0002,
+      "drifted": false
+    },
+    "time_in_hospital": {
+      "ks_p_value": 0.76388,
+      "psi": 0.0002,
+      "drifted": false
+    },
+    "utilization_score": {
+      "ks_p_value": 0.98888,
+      "psi": 0.0003,
+      "drifted": false
+    }
+  },
+  "threshold": 0.3,
+  "drift_detected": false,
+  "n_reference": 99493,
+  "n_current": 20000
+}

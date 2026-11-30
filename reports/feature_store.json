@@ -1,0 +1,13 @@
+{
+  "quality": {
+    "entity_key_unique": true,
+    "no_null_features": true,
+    "non_negative_counts": true,
+    "timestamps_present": true,
+    "passed": true
+  },
+  "offline_rows": 1000,
+  "online_rows": 5,
+  "max_train_serve_skew": 0.0,
+  "skew_ok": true
+}

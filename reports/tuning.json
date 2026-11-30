@@ -1,0 +1,86 @@
+{
+  "parent_run_id": "0b9a9bebd7f3413a99fd2650b4c8da47",
+  "selection_metric": "weighted_f1",
+  "best": {
+    "config": 4,
+    "hidden_layers": [
+      32,
+      32,
+      16
+    ],
+    "activation": "tanh",
+    "max_iter": 300,
+    "accuracy": 0.5628,
+    "weighted_f1": 0.5104,
+    "macro_f1": 0.374,
+    "train_seconds": 10.1
+  },
+  "results": [
+    {
+      "config": 0,
+      "hidden_layers": [
+        20,
+        16,
+        12
+      ],
+      "activation": "logistic",
+      "max_iter": 400,
+      "accuracy": 0.5625,
+      "weighted_f1": 0.5066,
+      "macro_f1": 0.3685,
+      "train_seconds": 9.6
+    },
+    {
+      "config": 1,
+      "hidden_layers": [
+        32,
+        16
+      ],
+      "activation": "logistic",
+      "max_iter": 400,
+      "accuracy": 0.5631,
+      "weighted_f1": 0.5085,
+      "macro_f1": 0.371,
+      "train_seconds": 9.7
+    },
+    {
+      "config": 2,
+      "hidden_layers": [
+        64,
+        32
+      ],
+      "activation": "relu",
+      "max_iter": 300,
+      "accuracy": 0.5633,
+      "weighted_f1": 0.5091,
+      "macro_f1": 0.3729,
+      "train_seconds": 10.8
+    },
+    {
+      "config": 3,
+      "hidden_layers": [
+        16
+      ],
+      "activation": "relu",
+      "max_iter": 300,
+      "accuracy": 0.5675,
+      "weighted_f1": 0.5089,
+      "macro_f1": 0.3669,
+      "train_seconds": 2.5
+    },
+    {
+      "config": 4,
+      "hidden_layers": [
+        32,
+        32,
+        16
+      ],
+      "activation": "tanh",
+      "max_iter": 300,
+      "accuracy": 0.5628,
+      "weighted_f1": 0.5104,
+      "macro_f1": 0.374,
+      "train_seconds": 10.1
+    }
+  ]
+}
