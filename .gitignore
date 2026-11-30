@@ -13,3 +13,4 @@ mlartifacts/
 .DS_Store
 # DVC-managed (pulled with `dvc pull`, regenerated with `dvc repro`)
 /data/processed
+.venv-*/
