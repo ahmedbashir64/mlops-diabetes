@@ -1,0 +1,5 @@
+# Image for Kubeflow pipeline steps and Airflow tasks (training-side deps, no Spark)
+-r requirements.txt
+mlflow-skinny==2.19.0
+pandera==0.21.1
+multimethod==1.12

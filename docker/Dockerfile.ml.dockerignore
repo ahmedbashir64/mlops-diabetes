@@ -1,0 +1,11 @@
+.venv/
+.git/
+.dvc/
+mlruns/
+reports/
+reference/
+tests/
+data/processed/
+data/raw/IDs_mapping.csv
+models/*.joblib
+**/__pycache__

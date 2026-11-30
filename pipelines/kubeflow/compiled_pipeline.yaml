@@ -1,0 +1,278 @@
+# PIPELINE DEFINITION
+# Name: diabetes-recommendation-training
+# Description: Validate data, train clustering + ANN, gate on quality, register challenger
+# Inputs:
+#    mlflow_tracking_uri: str [Default: '']
+#    model_version: str [Default: 'kfp']
+components:
+  comp-condition-2:
+    dag:
+      tasks:
+        register:
+          cachingOptions: {}
+          componentRef:
+            name: comp-register
+          inputs:
+            parameters:
+              metrics_json:
+                componentInputParameter: pipelinechannel--train-metrics_json
+              mlflow_tracking_uri:
+                componentInputParameter: pipelinechannel--mlflow_tracking_uri
+          taskInfo:
+            name: D. register challenger / promote
+    inputDefinitions:
+      parameters:
+        pipelinechannel--evaluate-gates_passed:
+          parameterType: STRING
+        pipelinechannel--mlflow_tracking_uri:
+          parameterType: STRING
+        pipelinechannel--train-metrics_json:
+          parameterType: STRING
+  comp-condition-3:
+    dag:
+      tasks:
+        reject:
+          cachingOptions: {}
+          componentRef:
+            name: comp-reject
+          inputs:
+            parameters:
+              metrics_json:
+                componentInputParameter: pipelinechannel--train-metrics_json
+          taskInfo:
+            name: D. reject candidate
+    inputDefinitions:
+      parameters:
+        pipelinechannel--evaluate-gates_passed:
+          parameterType: STRING
+        pipelinechannel--train-metrics_json:
+          parameterType: STRING
+  comp-condition-branches-1:
+    dag:
+      tasks:
+        condition-2:
+          componentRef:
+            name: comp-condition-2
+          inputs:
+            parameters:
+              pipelinechannel--evaluate-gates_passed:
+                componentInputParameter: pipelinechannel--evaluate-gates_passed
+              pipelinechannel--mlflow_tracking_uri:
+                componentInputParameter: pipelinechannel--mlflow_tracking_uri
+              pipelinechannel--train-metrics_json:
+                componentInputParameter: pipelinechannel--train-metrics_json
+          taskInfo:
+            name: gates-passed
+          triggerPolicy:
+            condition: inputs.parameter_values['pipelinechannel--evaluate-gates_passed']
+              == 'true'
+        condition-3:
+          componentRef:
+            name: comp-condition-3
+          inputs:
+            parameters:
+              pipelinechannel--evaluate-gates_passed:
+                componentInputParameter: pipelinechannel--evaluate-gates_passed
+              pipelinechannel--train-metrics_json:
+                componentInputParameter: pipelinechannel--train-metrics_json
+          taskInfo:
+            name: gates-failed
+          triggerPolicy:
+            condition: '!(inputs.parameter_values[''pipelinechannel--evaluate-gates_passed'']
+              == ''true'')'
+    inputDefinitions:
+      parameters:
+        pipelinechannel--evaluate-gates_passed:
+          parameterType: STRING
+        pipelinechannel--mlflow_tracking_uri:
+          parameterType: STRING
+        pipelinechannel--train-metrics_json:
+          parameterType: STRING
+  comp-evaluate:
+    executorLabel: exec-evaluate
+    inputDefinitions:
+      parameters:
+        metrics_json:
+          parameterType: STRING
+    outputDefinitions:
+      parameters:
+        gates_passed:
+          parameterType: STRING
+  comp-register:
+    executorLabel: exec-register
+    inputDefinitions:
+      parameters:
+        metrics_json:
+          parameterType: STRING
+        mlflow_tracking_uri:
+          parameterType: STRING
+  comp-reject:
+    executorLabel: exec-reject
+    inputDefinitions:
+      parameters:
+        metrics_json:
+          parameterType: STRING
+  comp-train:
+    executorLabel: exec-train
+    inputDefinitions:
+      parameters:
+        mlflow_tracking_uri:
+          parameterType: STRING
+        model_version:
+          parameterType: STRING
+        upstream_rows:
+          parameterType: STRING
+    outputDefinitions:
+      parameters:
+        metrics_json:
+          parameterType: STRING
+  comp-validate-and-preprocess:
+    executorLabel: exec-validate-and-preprocess
+    outputDefinitions:
+      parameters:
+        n_rows:
+          parameterType: STRING
+deploymentSpec:
+  executors:
+    exec-evaluate:
+      container:
+        args:
+        - mkdir -p models "$(dirname "$1")"; printf "%s" "$0" > models/artifacts.json;
+          if python -m src.models.evaluate; then printf true > "$1"; else printf false
+          > "$1"; fi
+        - '{{$.inputs.parameters[''metrics_json'']}}'
+        - '{{$.outputs.parameters[''gates_passed''].output_file}}'
+        command:
+        - sh
+        - -c
+        image: diabetes-ml:local
+    exec-register:
+      container:
+        args:
+        - 'set -e; echo "Candidate approved: $0"; export MLFLOW_TRACKING_URI="$1";
+          if [ -z "$MLFLOW_TRACKING_URI" ]; then echo "No shared MLflow URI (local
+          demo) - registry step skipped, candidate APPROVED"; exit 0; fi; mkdir -p
+          models; printf "%s" "$0" > models/artifacts.json; python -m src.models.register'
+        - '{{$.inputs.parameters[''metrics_json'']}}'
+        - '{{$.inputs.parameters[''mlflow_tracking_uri'']}}'
+        command:
+        - sh
+        - -c
+        image: diabetes-ml:local
+    exec-reject:
+      container:
+        args:
+        - 'echo "QUALITY GATES FAILED - candidate rejected, nothing promoted: $0"'
+        - '{{$.inputs.parameters[''metrics_json'']}}'
+        command:
+        - sh
+        - -c
+        image: diabetes-ml:local
+    exec-train:
+      container:
+        args:
+        - 'set -e; echo "validated rows from step A: $0"; python -m src.features.preprocessing;
+          export MLFLOW_TRACKING_URI="$1" MODEL_VERSION="$2"; [ -n "$MLFLOW_TRACKING_URI"
+          ] || export MLFLOW_TRACKING_URI=file:///tmp/mlruns; python -m src.models.train;
+          mkdir -p "$(dirname "$3")"; python -c "import json;a=json.load(open(''models/artifacts.json''));print(json.dumps({''metrics'':a[''metrics''],''model_version'':a[''model_version''],''mlflow_run_id'':a[''mlflow_run_id'']}),end='''')"
+          > "$3"'
+        - '{{$.inputs.parameters[''upstream_rows'']}}'
+        - '{{$.inputs.parameters[''mlflow_tracking_uri'']}}'
+        - '{{$.inputs.parameters[''model_version'']}}'
+        - '{{$.outputs.parameters[''metrics_json''].output_file}}'
+        command:
+        - sh
+        - -c
+        image: diabetes-ml:local
+    exec-validate-and-preprocess:
+      container:
+        args:
+        - set -e; python -m src.data.validation; python -m src.features.preprocessing;
+          mkdir -p "$(dirname "$0")"; python -c "import pandas as p;print(len(p.read_parquet('data/processed/features.parquet')),end='')"
+          > "$0"
+        - '{{$.outputs.parameters[''n_rows''].output_file}}'
+        command:
+        - sh
+        - -c
+        image: diabetes-ml:local
+pipelineInfo:
+  description: Validate data, train clustering + ANN, gate on quality, register challenger
+  name: diabetes-recommendation-training
+root:
+  dag:
+    tasks:
+      condition-branches-1:
+        componentRef:
+          name: comp-condition-branches-1
+        dependentTasks:
+        - evaluate
+        - train
+        inputs:
+          parameters:
+            pipelinechannel--evaluate-gates_passed:
+              taskOutputParameter:
+                outputParameterKey: gates_passed
+                producerTask: evaluate
+            pipelinechannel--mlflow_tracking_uri:
+              componentInputParameter: mlflow_tracking_uri
+            pipelinechannel--train-metrics_json:
+              taskOutputParameter:
+                outputParameterKey: metrics_json
+                producerTask: train
+        taskInfo:
+          name: condition-branches-1
+      evaluate:
+        cachingOptions: {}
+        componentRef:
+          name: comp-evaluate
+        dependentTasks:
+        - train
+        inputs:
+          parameters:
+            metrics_json:
+              taskOutputParameter:
+                outputParameterKey: metrics_json
+                producerTask: train
+        taskInfo:
+          name: C. evaluate quality gates
+      train:
+        cachingOptions: {}
+        componentRef:
+          name: comp-train
+        dependentTasks:
+        - validate-and-preprocess
+        inputs:
+          parameters:
+            mlflow_tracking_uri:
+              componentInputParameter: mlflow_tracking_uri
+            model_version:
+              componentInputParameter: model_version
+            upstream_rows:
+              taskOutputParameter:
+                outputParameterKey: n_rows
+                producerTask: validate-and-preprocess
+        taskInfo:
+          name: B. train (clustering + ANN)
+      validate-and-preprocess:
+        cachingOptions: {}
+        componentRef:
+          name: comp-validate-and-preprocess
+        retryPolicy:
+          backoffDuration: 0s
+          backoffFactor: 2.0
+          backoffMaxDuration: 3600s
+          maxRetryCount: 2
+        taskInfo:
+          name: A. validate + feature engineering
+  inputDefinitions:
+    parameters:
+      mlflow_tracking_uri:
+        defaultValue: ''
+        isOptional: true
+        parameterType: STRING
+      model_version:
+        defaultValue: kfp
+        isOptional: true
+        parameterType: STRING
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.9.0

@@ -1,0 +1,11 @@
+# Local development: file offline store (parquet) + SQLite online store.
+# Production choice: offline = S3/Redshift (or BigQuery), online = DynamoDB/Redis - see docs/FEATURE_STORE.md
+project: diabetes_recommendation
+registry: data/registry.db
+provider: local
+online_store:
+  type: sqlite
+  path: data/online_store.db
+offline_store:
+  type: file
+entity_key_serialization_version: 2

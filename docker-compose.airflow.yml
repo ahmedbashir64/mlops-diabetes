@@ -1,0 +1,27 @@
+# Airflow (standalone: webserver + scheduler + SQLite) for the orchestration demo.
+#   kubectl port-forward -n kubeflow svc/ml-pipeline-ui 8082:80 --address 0.0.0.0   # KFP UI + API
+#   docker compose -f docker-compose.airflow.yml up --build -d
+#   Airflow UI http://localhost:8081  (user admin; password:
+#     docker compose -f docker-compose.airflow.yml exec airflow cat /opt/airflow/standalone_admin_password.txt)
+services:
+  airflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.airflow
+    image: diabetes-airflow:local
+    command: standalone
+    ports: ["8081:8080"]
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      PROJECT_DIR: /opt/airflow/project
+      KFP_HOST: http://host.docker.internal:8082
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-}
+      MLFLOW_TRACKING_USERNAME: ${MLFLOW_TRACKING_USERNAME:-}
+      MLFLOW_TRACKING_PASSWORD: ${MLFLOW_TRACKING_PASSWORD:-}
+      RAW_DATA_S3_URI: ${RAW_DATA_S3_URI:-}
+    volumes:
+      - ./pipelines/airflow/dags:/opt/airflow/dags
+      - .:/opt/airflow/project
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

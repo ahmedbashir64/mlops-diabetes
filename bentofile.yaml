@@ -1,0 +1,12 @@
+service: "src.serving.bentoml_service:DiabetesRecommender"
+labels: {project: diabetes-recommendation, owner: mlops-team}
+include:
+  - "src/**/*.py"
+  - "configs/params.yaml"
+  - "models/cluster_model.joblib"
+  - "models/ann_model.joblib"
+  - "models/artifacts.json"
+python:
+  packages: ["scikit-learn==1.5.2", "pandas==2.2.3", "numpy==2.1.3", "joblib==1.4.2", "pyyaml", "pyarrow==23.0.1", "pydantic>=2"]
+docker:
+  python_version: "3.12"
