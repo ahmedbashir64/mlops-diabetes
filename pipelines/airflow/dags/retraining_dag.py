@@ -22,7 +22,12 @@ default_args = {"owner": "mlops-team", "retries": 1, "retry_delay": timedelta(mi
 
 
 def sh(*args, ok=(0,)):
-    res = subprocess.run(["python", "-m", *args], cwd=PROJECT, capture_output=True, text=True)  # nosec B603 B607
+    env = dict(os.environ)
+    # Container-local MLflow store when no shared server is configured: the project's ./mlruns
+    # was created on the host and stores host-absolute artifact paths that don't exist in here.
+    env["MLFLOW_TRACKING_URI"] = env.get("MLFLOW_TRACKING_URI") or "file:///tmp/airflow-mlruns"
+    res = subprocess.run(["python", "-m", *args], cwd=PROJECT, capture_output=True, text=True,  # nosec B603 B607
+                         env=env)
     print(res.stdout[-4000:], res.stderr[-2000:])
     if res.returncode not in ok:
         raise RuntimeError(f"{args} exited {res.returncode}")
